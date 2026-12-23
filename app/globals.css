@@ -1,0 +1,84 @@
+@import "tailwindcss";
+
+/* The whole palette. Tailwind's own colours are switched off, so nothing else can slip in. */
+@theme {
+  --color-*: initial;
+  --color-white: #fff;
+  --color-paper: #faf9f6;
+  --color-mist: #edf1ec;
+  --color-line: #d9dad3;
+  --color-muted: #55625b;
+  --color-forest: #1a3d2a;
+  --color-ink: #0f1f17;
+  --color-gold: #c9a962;
+  --color-straw: #f6efdc;
+  --color-alarm: #8c2f2f;
+
+  --font-sans: var(--font-plex), system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    /* The bar at the bottom of the list must not cover the row that has the focus. */
+    scroll-padding-bottom: 6rem;
+  }
+
+  body {
+    @apply bg-paper font-sans text-base text-ink tabular-nums antialiased lg:text-[0.9375rem];
+  }
+
+  h1 {
+    @apply text-2xl font-semibold tracking-tight text-balance;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-forest;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    @apply size-4.5 shrink-0 accent-forest;
+  }
+}
+
+@layer components {
+  .link {
+    @apply underline decoration-muted/50 underline-offset-4 hover:decoration-forest hover:decoration-2;
+  }
+
+  .button {
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded border border-forest px-4 font-medium text-forest hover:bg-mist lg:min-h-10;
+  }
+
+  .button-primary {
+    @apply bg-forest text-white hover:bg-ink;
+  }
+
+  /* 16 px on phones: with smaller text iOS zooms into the page when a field gets the focus. */
+  .field {
+    @apply min-h-11 w-full rounded border border-muted bg-white px-3 py-2 lg:min-h-10;
+
+    &[aria-invalid="true"] {
+      @apply border-alarm outline-1 outline-alarm;
+    }
+  }
+
+  /* Browsers indent the text of a select on their own. */
+  select.field {
+    @apply px-2;
+  }
+
+  /* On wide screens the filters are always open. A browser that does not know ::details-content
+     keeps the button to open them. */
+  @supports selector(::details-content) {
+    @media (width >= theme(--breakpoint-xl)) {
+      .filters > summary {
+        display: none;
+      }
+
+      .filters::details-content {
+        content-visibility: visible;
+      }
+    }
+  }
+}

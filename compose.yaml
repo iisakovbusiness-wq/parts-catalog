@@ -1,0 +1,82 @@
+name: parts-catalog
+
+# Every password and secret in this file is a demo value. The database publishes no port.
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: demo-superuser
+      OWNER_PASSWORD: demo-owner
+      APP_PASSWORD: demo-app
+      POSTGRES_INITDB_ARGS: --locale-provider=icu --icu-locale=de # sorts ä next to a
+    volumes:
+      - ./db/roles.sql:/docker-entrypoint-initdb.d/roles.sql:ro
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP, because the temporary server of the first start only listens on a socket.
+      test: pg_isready --host=127.0.0.1 --username=postgres
+      interval: 2s
+      retries: 30
+
+  migrate:
+    build: { context: ., target: source }
+    command: bun run db:migrate
+    environment:
+      OWNER_DATABASE_URL: postgres://catalog_owner:demo-owner@db/catalog
+      DATABASE_URL: postgres://catalog_app:demo-app@db/catalog
+    depends_on:
+      db: { condition: service_healthy }
+
+  # Not "app" or "web": browsers insist on https for hosts with these names, and the tests use http.
+  server:
+    build: { context: ., target: server }
+    environment: &server
+      DATABASE_URL: postgres://catalog_app:demo-app@db/catalog
+      BETTER_AUTH_URL: http://localhost:3000 # with https:// the session cookie is marked Secure
+      BETTER_AUTH_SECRET: demo-secret-that-everyone-can-read-in-this-file
+    ports:
+      - 127.0.0.1:${PORT:-3000}:3000
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # In place of the server while working on the app: next dev shows every change right away.
+  dev:
+    profiles: [dev]
+    build: { context: ., target: source }
+    pull_policy: build # every time, or it would go on with the packages of an old image
+    command: bun run dev
+    environment: *server
+    ports:
+      - 127.0.0.1:${PORT:-3000}:3000
+    volumes:
+      - ./app:/app/app:ro
+      - ./components:/app/components:ro
+      - ./db:/app/db:ro
+      - ./lib:/app/lib:ro
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  tests:
+    profiles: [test]
+    build: { context: ., target: source }
+    pull_policy: build # every time, or it would test the code of an old image
+    command: bun run check
+    environment:
+      ADMIN_DATABASE_URL: postgres://postgres:demo-superuser@db/postgres
+      OWNER_DATABASE_URL: postgres://catalog_owner:demo-owner@db/catalog_test
+      DATABASE_URL: postgres://catalog_app:demo-app@db/catalog_test
+    depends_on:
+      db: { condition: service_healthy }
+
+  e2e:
+    profiles: [test]
+    build: { context: ., target: e2e }
+    pull_policy: build
+    environment:
+      BASE_URL: http://server:3000
+      ADMIN_DATABASE_URL: postgres://postgres:demo-superuser@db/catalog
+    depends_on:
+      server: { condition: service_healthy }
+
+volumes:
+  db-data:
